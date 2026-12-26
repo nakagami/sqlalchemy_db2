@@ -4,7 +4,7 @@ import unittest
 
 import sqlalchemy as sa
 from sqlalchemy.engine.url import make_url
-from sqlalchemy.pool import AsyncAdaptedQueuePool
+from sqlalchemy.pool import AsyncAdaptedQueuePool, QueuePool
 
 from .util import SYNC_URL
 
@@ -68,6 +68,16 @@ class ConnectArgsTest(unittest.TestCase):
             engine.pool, FallbackAsyncAdaptedQueuePool
         )
         engine.dispose()
+        pool = FallbackAsyncAdaptedQueuePool(
+            creator=lambda: object()
+        )
+        with pool.connect():
+            pass
+        self.assertIs(
+            FallbackAsyncAdaptedQueuePool._dialect,
+            QueuePool._dialect,
+        )
+        pool.dispose()
 
     def test_async_fallback_runs_without_greenlet(self):
         from sqlalchemy_db2.asyn import _await_fallback

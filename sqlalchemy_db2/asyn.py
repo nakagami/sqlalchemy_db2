@@ -37,6 +37,7 @@ import drda.aio
 
 class FallbackAsyncAdaptedQueuePool(pool.AsyncAdaptedQueuePool):
     _queue_class = Queue
+    _dialect = pool.QueuePool._dialect
 
 
 def _await_fallback(awaitable):
