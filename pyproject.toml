@@ -6,7 +6,8 @@ build-backend = "setuptools.build_meta"
 name = "sqlalchemy_db2"
 description = "DB2 for SQLAlchemy (using pydrda)"
 keywords = ["SQLAlchemy", "DB2", "pydrda"]
-license = {file = "LICENSE"}
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [
     {name = "Hajime Nakagami", email="nakagami@gmail.com"},
 ]
@@ -16,7 +17,6 @@ maintainers = [
 classifiers = [
     "Development Status :: 4 - Beta",
     "Intended Audience :: Developers",
-    "License :: OSI Approved :: MIT License",
     "Programming Language :: Python",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: Implementation :: CPython",
