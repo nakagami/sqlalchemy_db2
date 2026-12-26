@@ -25,26 +25,39 @@ from .base import DB2Dialect_pydrda_base
 from sqlalchemy import pool
 from sqlalchemy import util
 from sqlalchemy.engine import AdaptedConnection
+from sqlalchemy.exc import MissingGreenlet
 from sqlalchemy.util.concurrency import asyncio
-from sqlalchemy.util.concurrency import await_fallback
+from sqlalchemy.util.concurrency import in_greenlet
 from sqlalchemy.util.concurrency import await_only
+from sqlalchemy.util.queue import Queue
 
 import drda
 import drda.aio
 
 
+class FallbackAsyncAdaptedQueuePool(pool.AsyncAdaptedQueuePool):
+    _queue_class = Queue
+
+
 def _await_fallback(awaitable):
+    if in_greenlet():
+        return await_only(awaitable)
+
     try:
-        return await_fallback(awaitable)
+        loop = asyncio.get_event_loop()
     except RuntimeError:
-        # Python 3.14 no longer creates an implicit event loop, so
-        # await_fallback() fails when there is no current loop in this
-        # thread.  Run the awaitable on a fresh loop instead.
         loop = asyncio.new_event_loop()
-        try:
-            return loop.run_until_complete(awaitable)
-        finally:
-            loop.close()
+        asyncio.set_event_loop(loop)
+
+    if loop.is_running():
+        if asyncio.iscoroutine(awaitable):
+            awaitable.close()
+        raise MissingGreenlet(
+            "greenlet_spawn has not been called and asyncio event loop is "
+            "already running; can't call _await_fallback() here."
+        )
+
+    return loop.run_until_complete(awaitable)
 
 
 class AsyncAdapt_drda_cursor:
@@ -276,7 +289,7 @@ class DB2Dialect_asyn(DB2Dialect_pydrda_base):
         async_fallback = url.query.get("async_fallback", False)
 
         if util.asbool(async_fallback):
-            return pool.FallbackAsyncAdaptedQueuePool
+            return FallbackAsyncAdaptedQueuePool
         else:
             return pool.AsyncAdaptedQueuePool
 

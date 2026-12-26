@@ -1,8 +1,10 @@
 """Dialect level tests (cf. sqlalchemy_firebirdsql test/test_dialect.py)."""
+import asyncio
 import unittest
 
 import sqlalchemy as sa
 from sqlalchemy.engine.url import make_url
+from sqlalchemy.pool import AsyncAdaptedQueuePool
 
 from .util import SYNC_URL
 
@@ -37,7 +39,10 @@ class ConnectArgsTest(unittest.TestCase):
         self.assertEqual(kw["ssl_client_cert_path"], "/tmp/cert.pem")
 
     def test_async_dialect_attrs(self):
-        from sqlalchemy_db2.asyn import DB2Dialect_asyn
+        from sqlalchemy_db2.asyn import (
+            DB2Dialect_asyn,
+            FallbackAsyncAdaptedQueuePool,
+        )
 
         self.assertTrue(DB2Dialect_asyn.is_async)
         self.assertEqual(DB2Dialect_asyn.driver, "asyn")
@@ -46,6 +51,37 @@ class ConnectArgsTest(unittest.TestCase):
         self.assertTrue(hasattr(dbapi, "OperationalError"))
         self.assertEqual(dbapi.apilevel, "2.0")
         self.assertEqual(dbapi.threadsafety, 1)
+        self.assertIs(
+            DB2Dialect_asyn.get_pool_class(make_url("db2+asyn://u:p@h/d")),
+            AsyncAdaptedQueuePool,
+        )
+        self.assertIs(
+            DB2Dialect_asyn.get_pool_class(
+                make_url("db2+asyn://u:p@h/d?async_fallback=true")
+            ),
+            FallbackAsyncAdaptedQueuePool,
+        )
+        engine = sa.create_engine(
+            "db2+asyn://u:p@h/d?async_fallback=true"
+        )
+        self.assertIsInstance(
+            engine.pool, FallbackAsyncAdaptedQueuePool
+        )
+        engine.dispose()
+
+    def test_async_fallback_runs_without_greenlet(self):
+        from sqlalchemy_db2.asyn import _await_fallback
+
+        async def value():
+            return 42
+
+        loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(loop)
+        try:
+            self.assertEqual(_await_fallback(value()), 42)
+        finally:
+            loop.close()
+            asyncio.set_event_loop(None)
 
     def test_pydrda_is_query_detection(self):
         from drda.cursor import _is_query

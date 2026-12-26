@@ -5,6 +5,11 @@ A `SQLAlchemy <https://www.sqlalchemy.org/>`_ dialect for IBM DB2,
 backed by `pydrda <https://github.com/nakagami/pydrda>`_ (a pure Python
 DRDA protocol driver).
 
+Compatibility
+-------------
+
+Tested with SQLAlchemy 2.0 and 2.1.
+
 Usage
 -----
 
