@@ -29,15 +29,9 @@ from sqlalchemy.exc import MissingGreenlet
 from sqlalchemy.util.concurrency import asyncio
 from sqlalchemy.util.concurrency import in_greenlet
 from sqlalchemy.util.concurrency import await_only
-from sqlalchemy.util.queue import Queue
 
 import drda
 import drda.aio
-
-
-class FallbackAsyncAdaptedQueuePool(pool.AsyncAdaptedQueuePool):
-    _queue_class = Queue
-    _dialect = pool.QueuePool._dialect
 
 
 def _await_fallback(awaitable):
@@ -281,6 +275,12 @@ class DB2Dialect_asyn(DB2Dialect_pydrda_base):
     is_async = True
     has_terminate = True
 
+    def create_connect_args(self, url):
+        self.is_async = not util.asbool(
+            url.query.get("async_fallback", False)
+        )
+        return super().create_connect_args(url)
+
     @classmethod
     def import_dbapi(cls):
         return AsyncAdapt_drda_dbapi(drda.aio, drda)
@@ -290,7 +290,7 @@ class DB2Dialect_asyn(DB2Dialect_pydrda_base):
         async_fallback = url.query.get("async_fallback", False)
 
         if util.asbool(async_fallback):
-            return FallbackAsyncAdaptedQueuePool
+            return pool.QueuePool
         else:
             return pool.AsyncAdaptedQueuePool
 

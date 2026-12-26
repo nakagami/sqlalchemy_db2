@@ -4,7 +4,7 @@ import unittest
 
 import sqlalchemy as sa
 from sqlalchemy.engine.url import make_url
-from sqlalchemy.pool import AsyncAdaptedQueuePool, QueuePool
+from sqlalchemy.pool import AsyncAdaptedQueuePool
 
 from .util import SYNC_URL
 
@@ -39,10 +39,7 @@ class ConnectArgsTest(unittest.TestCase):
         self.assertEqual(kw["ssl_client_cert_path"], "/tmp/cert.pem")
 
     def test_async_dialect_attrs(self):
-        from sqlalchemy_db2.asyn import (
-            DB2Dialect_asyn,
-            FallbackAsyncAdaptedQueuePool,
-        )
+        from sqlalchemy_db2.asyn import DB2Dialect_asyn
 
         self.assertTrue(DB2Dialect_asyn.is_async)
         self.assertEqual(DB2Dialect_asyn.driver, "asyn")
@@ -59,25 +56,36 @@ class ConnectArgsTest(unittest.TestCase):
             DB2Dialect_asyn.get_pool_class(
                 make_url("db2+asyn://u:p@h/d?async_fallback=true")
             ),
-            FallbackAsyncAdaptedQueuePool,
+            sa.pool.QueuePool,
         )
         engine = sa.create_engine(
             "db2+asyn://u:p@h/d?async_fallback=true"
         )
         self.assertIsInstance(
-            engine.pool, FallbackAsyncAdaptedQueuePool
+            engine.pool, sa.pool.QueuePool
         )
+        self.assertFalse(engine.dialect.is_async)
         engine.dispose()
-        pool = FallbackAsyncAdaptedQueuePool(
-            creator=lambda: object()
+
+        class Connection:
+            def rollback(self):
+                pass
+
+            def close(self):
+                pass
+
+            def terminate(self):
+                self.close()
+
+        engine = sa.create_engine(
+            "db2+asyn://u:p@h/d?async_fallback=true",
+            creator=Connection,
         )
-        with pool.connect():
+        engine.dialect.initialize = lambda connection: None
+        with engine.connect():
             pass
-        self.assertIs(
-            FallbackAsyncAdaptedQueuePool._dialect,
-            QueuePool._dialect,
-        )
-        pool.dispose()
+        self.assertFalse(engine.dialect.is_async)
+        engine.dispose()
 
     def test_async_fallback_runs_without_greenlet(self):
         from sqlalchemy_db2.asyn import _await_fallback
