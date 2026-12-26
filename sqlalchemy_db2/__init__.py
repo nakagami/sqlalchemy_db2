@@ -3,6 +3,6 @@
 #
 # This module is released under the MIT License: http://www.opensource.org/licenses/mit-license.php
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 __all__ = ["__version__"]
